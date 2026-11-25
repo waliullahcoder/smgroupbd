@@ -159,7 +159,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="rc-empty">
+                                <td colspan="5" class="rc-empty">
                                     <i class="bi bi-inbox"></i>
                                     No data found. Change the date range or head, then search again.
                                 </td>

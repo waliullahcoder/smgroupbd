@@ -11,8 +11,9 @@
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
                      style="color:#8FD07F">
                      <path d="M3 5h18v14H3zM3 6l9 7 9-7"></path>
-                 </svg><a href="mailto:{{$setting->primary_email}}">{{$setting->primary_email}}</a></span>
+                 </svg><a href="mailto:{{$setting->primary_email}}">{{$setting->primary_email}}</a>
+			 <a href="https://smgroupbangladesh.com/login" target="_blank">Admin</a></span>
          </div>
-         <div class="tb-r"><a href="{{$admin_setting->whatsapp}}" target="_blank">WhatsApp</a><a href="{{$admin_setting->linkedin ?? $setting->linkedin}}" target="_blank">LinkedIn</a><a href="{{$setting->facebook}}" target="_blank">Facebook</a><a href="{{$setting->youtube}}" target="_blank">YouTube</a><a href="{{url('/login')}}">Admin</a></div>
+         <div class="tb-r"><a href="{{$admin_setting->whatsapp}}" target="_blank">WhatsApp</a><a href="{{$admin_setting->linkedin ?? $setting->linkedin}}" target="_blank">LinkedIn</a><a href="{{$setting->facebook}}" target="_blank">Facebook</a><a href="{{$setting->youtube}}" target="_blank">YouTube</a></div>
      </div>
  </div>
