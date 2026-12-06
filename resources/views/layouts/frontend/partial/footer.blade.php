@@ -9,7 +9,7 @@
             </form>
         </div>
         <div class="rv" style="--i:1">
-            <h2 class="cond">Company</h2>
+            <h2 class="cond">Internal Links</h2>
             <ul>
                 <li><a href="#/about">About us</a></li>
                 <li><a href="#/products">Products</a></li>
@@ -20,7 +20,7 @@
             </ul>
         </div>
         <div class="rv" style="--i:2">
-            <h2 class="cond">Products</h2>
+            <h2 class="cond">External Links</h2>
             <ul>
                 <li><a href="#/products">Power transformers</a></li>
                 <li><a href="#/products">Switchgear and panels</a></li>

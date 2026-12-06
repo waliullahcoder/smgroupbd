@@ -1,71 +1,60 @@
 @extends('layouts.admin.print_app')
 
 @section('content')
-    <table class="table table-bordered table-condensed table-striped align-middle mb-3">
-        <thead>
-            <tr class="text-nowrap">
-                <th class="text-center" width="40px">Sl#</th>
-                <th>Product Name</th>
-                <th>Code</th>
-                <th>UOM</th>
-                {{-- <th class="text-right">Opening</th>
-                <th class="text-right">Lifting</th>
-                <th class="text-right">L Return</th>
-                <th class="text-right">Sales</th>
-                <th class="text-right">S Return</th>
-                <th class="text-right">Transfer</th>
-                <th class="text-right">Received</th>
-                <th class="text-right">Retail Sales</th>
-                <th class="text-right">Retail Returns</th>
-                <th class="text-right">Online Delivery</th> --}}
-                <th class="text-right">Balance</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php
-                $key = 1;
-                use Carbon\Carbon;
-            @endphp
-            @if (isset($data['stocks']) && count($data['stocks']) > 0)
-                @foreach ($data['stocks'] as $row)
+    <div class="table-responsive">
+        <table id="dataTable" class="table table-bordered table-sm">
+            <thead class="text-nowrap">
+                <tr>
+                    <th class="px-3 text-center" width="20">SL#</th>
+                    <th class="px-3">Product Name</th>
+                    <th class="px-3">Product Code</th>
+                    <th class="px-3">UOM</th>
+                    <th class="px-3 text-center" width="90">Opening</th>
+                    <th class="px-3 text-center" width="90">In</th>
+                    <th class="px-3 text-center" width="90">Out</th>
+                    <th class="px-3 text-center" width="90">Stock Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                @php $key = 1; @endphp
+                @forelse ($data['stocks'] as $row)
+                    @php
+                        $balance = $row->opening_qty + $row->in_qty - $row->out_qty;
+                    @endphp
                     <tr>
-                        <td class="text-center">{{ $key++ }}</td>
-                        <td>{{ $row->product->name ?? '' }}</td>
-                        <td>{{ $row->product->code ?? '' }}</td>
-                        <td>{{ $row->product->attribute->name ?? '' }}</td>
-                        {{-- <td class="text-center px-3">{{ number_format($opening, 2) }}</td>
-                            <td class="text-center px-3">
-                                {{ number_format($liftings, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($lifting_returns, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($sales, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($sales_returns, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($transfers, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($receives, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($retail_sales, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($retail_returns, 2) }}
-                            </td>
-                            <td class="text-center px-3">
-                                {{ number_format($online_sales, 2) }}
-                            </td> --}}
-                        <td class="text-right">{{ number_format($row->stock_qty, 2) }}</td>
+                        <td class="text-center px-3">{{ $key++ }}</td>
+                        <td class="px-3">{{ $row->product->name ?? '' }}</td>
+                        <td class="px-3">{{ $row->product->code ?? '' }}</td>
+                        <td class="px-3">{{ $row->product->attribute->name ?? '' }}</td>
+                        <td class="text-center px-3">{{ number_format($row->opening_qty, 2) }}</td>
+                        <td class="text-center px-3">{{ number_format($row->in_qty, 2) }}</td>
+                        <td class="text-center px-3">{{ number_format($row->out_qty, 2) }}</td>
+                        <td class="text-center px-3">{{ number_format($balance, 2) }}</td>
                     </tr>
-                @endforeach
+                @empty
+                @endforelse
+            </tbody>
+            @if (count($data['stocks']) > 0)
+                <tfoot>
+                    <tr class="fw-bold">
+                        <td colspan="4" class="px-3">Total</td>
+                        <td class="px-3">{{ number_format($data['stocks']->sum('opening_qty'), 2) }}</td>
+                        <td class="px-3">{{ number_format($data['stocks']->sum('in_qty'), 2) }}</td>
+                        <td class="px-3">{{ number_format($data['stocks']->sum('out_qty'), 2) }}</td>
+                        <td class="px-3">
+                            {{ number_format($data['stocks']->sum('opening_qty') + $data['stocks']->sum('in_qty') - $data['stocks']->sum('out_qty'), 2) }}
+                        </td>
+                    </tr>
+                </tfoot>
             @endif
-        </tbody>
-    </table>
+        </table>
+    </div>
     <div style="padding-top: 30px;">Print Date & Time : {{ date('d-m-Y h:i:s A') }}</div>
 @endsection
+@if (!empty($auto_print))
+    <script>
+        window.addEventListener('load', function () {
+            window.print();
+        });
+    </script>
+@endif

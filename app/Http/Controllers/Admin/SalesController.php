@@ -10,6 +10,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\Staff;
 use App\Models\Store;
+use App\Models\Stock;
 use App\Models\Sales;
 use App\Models\Client;
 use App\Models\Vendor;
@@ -391,6 +392,17 @@ class SalesController extends Controller
                             'discount' => $discount,
                             'collection' => $request->sales_type == 'cash' ? ($request->amount[$product_id] - $discount) : 0.00,
                         ]);
+
+                       if ($product = Product::find($product_id)) {
+                            $product->decreaseStock(
+                                date('Y-m-d'),
+                                $admin_setting->store_id,
+                                $request->qty[$product_id],
+                                $request->rate[$product_id],
+                                "Retail Sale",
+                                "Stock decreased due to retail sale"
+                            );
+                        }
                     //}
                 }
             });

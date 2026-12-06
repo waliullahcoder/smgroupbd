@@ -1202,91 +1202,77 @@ class ReportController extends Controller
 
     public function stockStatus(Request $request)
     {
+        // Category / Product Type বদলালে product list (AJAX)
         if ($request->ajax()) {
             $query = Product::where('status', 1);
-            if (!is_null($request->category_id)) {
-                $query->whereIn('category_id', $request->category_id);
+            if (!empty(array_filter((array) $request->category_id))) {
+                $query->whereIn('category_id', array_filter((array) $request->category_id));
             }
-            if (!is_null($request->product_type)) {
-                $query->where('product_type', $request->product_type);
-            }
+            $query->where('product_type', $request->product_type ?: 'Consumer');
             $products = $query->orderBy('name', 'asc')->get();
+
             return response()->json(['status' => 'success', 'products' => $products]);
         }
 
-        $category_id = $request->category_id;
-        $product_id = $request->product_id;
-        $date_range = explode('to', $request->date_range);
-        $start_date = !is_null($request->date_range) ? date('Y-m-d', strtotime($date_range[0])) : date('Y-m-d');
-        $end_date = !is_null($request->date_range) ? date('Y-m-d', strtotime($date_range[1])) : date('Y-m-d');
-        if ($request->store_id) {
-            $store_id = $request->store_id;
-            $selected_stores = Store::where('status', 1)->whereIn('id', $store_id)->get(['name']);
-        } else {
-            $store_id = Store::where('status', 1)->get(['id'])->pluck('id')->toArray();
-            $selected_stores = [];
+        $category_id = array_filter((array) $request->category_id);
+        $product_id  = array_filter((array) $request->product_id);
+
+        // Date range
+        $start_date = $end_date = date('Y-m-d');
+        if (!empty($request->date_range)) {
+            $parts = array_map('trim', explode('to', $request->date_range));
+            try {
+                $start_date = Carbon::parse($parts[0])->format('Y-m-d');
+                $end_date   = Carbon::parse($parts[1] ?? $parts[0])->format('Y-m-d');
+            } catch (\Exception $e) {
+                // parse না হলে আজকের তারিখই থাকবে
+            }
         }
+
+        // Stores (select না করলে সব store ধরা হবে)
+        $selected_store_ids = array_filter((array) $request->store_id);
+        $selected_stores = !empty($selected_store_ids)
+            ? Store::whereIn('id', $selected_store_ids)->get(['name'])
+            : collect();
 
         $data = [
             'start_date' => $start_date,
-            'end_date' => $end_date,
-            'store_id' => $store_id,
-            'stocks' => []
+            'end_date'   => $end_date,
+            'store_id'   => $selected_store_ids,
+            'stocks'     => collect(),
         ];
 
         if ($request->has('filter')) {
-            $data = [
-                // 'start_date' => $start_date,
-                // 'end_date' => $end_date,
-                'store_id' => $store_id,
-                'stocks' => Stock::with('product')->whereIn('store_id', $store_id)->where(function ($query) use ($request) {
-                    if ($request->product_id) {
-                        $query->whereIn('product_id', $request->product_id);
-                    }
-                })->groupBy('product_id')->select('*', DB::raw('SUM(CASE WHEN type = "in" THEN qty WHEN type = "out" THEN -qty ELSE 0 END) as stock_qty'))->get()
-            ];
-
-            // $query = DB::table('view_liftings')->whereNotNull('date');
-            // $company_id = Auth::user()->company_id;
-            // if ($company_id) {
-            //     $query->where('company_id', $company_id);
-            // }
-            // if ($category_id) {
-            //     $query->whereIn('category_id', $category_id);
-            // }
-            // if ($product_id) {
-            //     $query->whereIn('product_id', $product_id);
-            // }
-
-            // $searched_products = $query->groupBy('product_id')->orderBy('name', 'asc')->get(['product_id', 'name', 'code', 'attribute_name']);
-            // $product_ids = $searched_products->pluck('product_id')->toArray();
-
-            // $liftings = DB::table('view_liftings')->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $lifting_returns = DB::table('view_lifting_returns')->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $sales = DB::table('view_sales')->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $sales_returns = DB::table('view_sales_returns')->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $retail_returns = DB::table('view_retail_returns')->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $retail_sales = DB::table('view_retail_sales_all')->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $online_sales = DB::table('view_online_sales')->whereIn('status', ['On Route', 'Delivered', 'Collected'])->whereIn('store_id', $store_id)->whereIn('product_id', $product_ids)->get();
-            // $transfer_or_receives = DB::table('view_transfers')->whereIn('product_id', $product_ids)->get();
-
-            // $data = [
-            //     'start_date' => $start_date,
-            //     'end_date' => $end_date,
-            //     'store_id' => $store_id,
-            //     'searched_products' => $searched_products,
-            //     'liftings' => $liftings,
-            //     'lifting_returns' => $lifting_returns,
-            //     'sales' => $sales,
-            //     'sales_returns' => $sales_returns,
-            //     'retail_sales' => $retail_sales,
-            //     'retail_returns' => $retail_returns,
-            //     'online_sales' => $online_sales,
-            //     'transfer_or_receives' => $transfer_or_receives,
-            // ];
+            $data['stocks'] = Stock::with('product.attribute')
+                ->where('date', '<=', $end_date)
+                ->when(!empty($selected_store_ids), fn($q) => $q->whereIn('store_id', $selected_store_ids))
+                ->when(!empty($product_id), fn($q) => $q->whereIn('product_id', $product_id))
+                ->when(!empty($category_id), function ($q) use ($category_id) {
+                    $q->whereHas('product', fn($p) => $p->whereIn('category_id', $category_id));
+                })
+                ->when($request->product_type, function ($q) use ($request) {
+                    $q->whereHas('product', fn($p) => $p->where('product_type', $request->product_type));
+                })
+                ->groupBy('product_id')
+                ->selectRaw("
+                    product_id,
+                    SUM(CASE WHEN date < ? AND type = 'in'  THEN qty ELSE 0 END) -
+                    SUM(CASE WHEN date < ? AND type = 'out' THEN qty ELSE 0 END) AS opening_qty,
+                    SUM(CASE WHEN date >= ? AND type = 'in'  THEN qty ELSE 0 END) AS in_qty,
+                    SUM(CASE WHEN date >= ? AND type = 'out' THEN qty ELSE 0 END) AS out_qty
+                ", [$start_date, $start_date, $start_date, $start_date])
+                ->get()
+                ->map(function ($row) {
+                    $row->stock_qty = $row->opening_qty + $row->in_qty - $row->out_qty;
+                    return $row;
+                })
+                ->filter(fn($row) => $row->opening_qty != 0 || $row->in_qty != 0 || $row->out_qty != 0 || $row->stock_qty != 0)
+                ->sortBy(fn($row) => $row->product->name ?? '')
+                ->values();
         }
 
-        if (!is_null($request->print)) {
+        // Print (auto print dialog)
+        if (!is_null($request->print) && $request->print !== '') {
             if (Auth::user()->company_id) {
                 $company = Company::find(Auth::user()->company_id);
                 $title = $company->name;
@@ -1295,40 +1281,33 @@ class ReportController extends Controller
                 $title = 'Company Name Goes Here.';
                 $informations = 'Company address will goes here </br> Mobile: 0967XXXXXX, Email: youremail@gmail.com, www.website.com';
             }
-            if (count($selected_stores) > 0) {
-                $string = '';
-                foreach ($selected_stores as $key => $store_item) {
-                    $string .= $store_item->name;
-                    if ($key > 0) {
-                        $string .= ', ';
-                    }
-                }
-                $report_title = 'Stock Status (' . $string . ') <br> <span class="text-sm">' . date('d-m-Y', strtotime($start_date)) . ' To ' . date('d-m-Y', strtotime($end_date)) . '</span>';
-            } else {
-                $report_title = 'Stock Status (ALL) <br> <span class="text-sm">' . date('d-m-Y', strtotime($start_date)) . ' To ' . date('d-m-Y', strtotime($end_date)) . '</span>';
-            }
-            // return view('admin.reports.stock_status.print', compact('title', 'informations', 'report_title', 'data'));
-            $pdf = Pdf::loadView('admin.reports.stock_status.print', compact('title', 'informations', 'report_title', 'data'));
-            $pdf->setPaper('A2');
-            return $pdf->stream('stock_status_' . date('d_m_Y_H_i_s') . '.pdf');
+
+            $store_names = $selected_stores->count() > 0 ? $selected_stores->pluck('name')->implode(', ') : 'ALL';
+            $report_title = 'Stock Status (' . $store_names . ') <br> <span class="text-sm">'
+                . date('d-m-Y', strtotime($start_date)) . ' To ' . date('d-m-Y', strtotime($end_date)) . '</span>';
+
+            $auto_print = true;
+            return view('admin.reports.stock_status.print', compact('title', 'informations', 'report_title', 'data', 'auto_print'));
         }
 
         $title = 'Stock Status';
         $categories = Category::where('status', 1)->orderBy('name', 'asc')->get();
+
         $query = Product::where('status', 1);
-        if ($category_id) {
+        if (!empty($category_id)) {
             $query->whereIn('category_id', $category_id);
         }
-        if ($request->product_type) {
-            $query->where('product_type', $request->product_type);
-        } else {
-            $query->where('product_type', 'Consumer');
-        }
+        $query->where('product_type', $request->product_type ?: 'Consumer');
         $products = $query->orderBy('name', 'asc')->get();
+
         $stores = Store::where('status', 1)->get();
         $store_id = $request->store_id;
         $filter_link = Route('admin.stock-status.index');
-        return view('admin.reports.stock_status.index', compact('title', 'filter_link', 'stores', 'categories', 'products', 'data', 'store_id', 'category_id', 'product_id', 'start_date', 'end_date'));
+
+        return view('admin.reports.stock_status.index', compact(
+            'title', 'filter_link', 'stores', 'categories', 'products', 'data',
+            'store_id', 'category_id', 'product_id', 'start_date', 'end_date'
+        ));
     }
 
     public function stockValuation(Request $request)
